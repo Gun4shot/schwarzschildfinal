@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import axios from 'axios';
 
+const BACKEND_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5000';
 const useAsteroidStore = create((set) => ({
     type: 'C',
     speed: '10',
@@ -38,6 +40,44 @@ const useAsteroidStore = create((set) => ({
                 typeMultiplier;
             return { damage };
         }),
+
+    fetchAsteroids: async () => {
+    set({ loadingAsteroids: true });
+    try {
+      const res = await axios.get(`${BACKEND_BASE}/api/asteroids`);
+      set({ asteroids: res.data || [], loadingAsteroids: false });
+      console.log(`fetchAsteroids: loaded ${res.data?.length ?? 0}`);
+    } catch (err) {
+      console.error('fetchAsteroids error', err);
+      set({ loadingAsteroids: false });
+    }
+  },
+
+  // --- fetch details for a selected asteroid ---
+  fetchAsteroidDetails: async (name) => {
+    if (!name) return;
+    try {
+      const res = await axios.get(`${BACKEND_BASE}/api/asteroids/${encodeURIComponent(name)}`);
+      const data = res.data;
+
+      // Use size directly from API (diameter/2)
+      const size = Number(data.size) || 1;
+
+      set({
+        selectedAsteroid: data,
+        speed: Number(data.speed) || 0,
+        size,
+        xdistance: 100, // constant
+        ydistance: 50,  // constant
+        zdistance: 0,   // constant
+        distance: Number(data.missDistance) || 0,
+      });
+
+      console.log('fetchAsteroidDetails -> set state for', name, { speed: data.speed, size, position: { x:100, y:50, z:0 } });
+    } catch (err) {
+      console.error('fetchAsteroidDetails error', err);
+    }
+  },
 }));
 
 export default useAsteroidStore;
